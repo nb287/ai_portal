@@ -1,0 +1,109 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  domain    String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users         User[]
+  tickets       Ticket[]
+  announcements Announcement[]
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  passwordHash   String
+  firstName      String
+  lastName       String
+  patronymic     String   @default("")
+  phone          String   @default("")
+  role           String   @default("USER") // USER | ADMIN | OWNER
+  isActive       Boolean  @default(true)
+  organizationId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization  Organization?  @relation(fields: [organizationId], references: [id])
+  chatSessions  ChatSession[]
+  tickets       Ticket[]
+  announcements Announcement[]
+
+  @@index([email])
+  @@index([organizationId])
+}
+
+model ChatSession {
+  id        String   @id @default(cuid())
+  userId    String
+  status    String   @default("ACTIVE") // ACTIVE | RESOLVED | TICKET_CREATED
+  summary   String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+  ticket   Ticket?
+
+  @@index([userId])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  sessionId String
+  role      String // user | assistant | system
+  content   String
+  createdAt DateTime @default(now())
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}
+
+model Ticket {
+  id               String   @id @default(cuid())
+  subject          String
+  description      String
+  status           String   @default("OPEN") // OPEN | IN_PROGRESS | RESOLVED | CLOSED
+  priority         String   @default("MEDIUM") // LOW | MEDIUM | HIGH | URGENT
+  freshdeskId      String?
+  userId           String
+  organizationId   String?
+  chatSessionId    String?  @unique
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  chatSession  ChatSession?  @relation(fields: [chatSessionId], references: [id])
+
+  @@index([userId])
+  @@index([organizationId])
+  @@index([status])
+}
+
+model Announcement {
+  id             String   @id @default(cuid())
+  title          String
+  content        String
+  organizationId String?
+  authorId       String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  author       User          @relation(fields: [authorId], references: [id])
+
+  @@index([organizationId])
+}
